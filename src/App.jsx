@@ -1,11 +1,44 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import Activation from './components/Activation'
 import Generator from './components/Generator'
 import Preview from './components/Preview'
+import Admin from './components/Admin'
 
 export default function App() {
+  const isAdmin = window.location.hash === '#admin'
+  const [activated, setActivated] = useState(false)
+  const [checking, setChecking] = useState(true)
   const [currentView, setCurrentView] = useState('generator')
   const [generatedTexts, setGeneratedTexts] = useState([])
   const [selectedText, setSelectedText] = useState('')
+
+  // 检查本地是否已有激活码
+  useEffect(() => {
+    const savedCode = localStorage.getItem('activation_code')
+    if (savedCode) {
+      // 验证保存的激活码是否仍然有效
+      fetch('/.netlify/functions/validate-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: savedCode }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          setActivated(data.valid)
+          setChecking(false)
+        })
+        .catch(() => {
+          setActivated(true) // 网络错误时允许离线使用
+          setChecking(false)
+        })
+    } else {
+      setChecking(false)
+    }
+  }, [])
+
+  const handleActivated = (code) => {
+    setActivated(true)
+  }
 
   const handleGenerated = (texts) => {
     setGeneratedTexts(texts)
@@ -15,6 +48,22 @@ export default function App() {
 
   const handleBack = () => {
     setCurrentView('generator')
+  }
+
+  if (isAdmin) {
+    return <Admin />
+  }
+
+  if (checking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin text-3xl">⏳</div>
+      </div>
+    )
+  }
+
+  if (!activated) {
+    return <Activation onActivated={handleActivated} />
   }
 
   return (
